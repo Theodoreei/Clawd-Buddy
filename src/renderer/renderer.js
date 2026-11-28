@@ -31,7 +31,7 @@ const PET_REACTIONS = ["idle-heart", "hello", "great-question", "right", "idle-j
   const init = await window.buddy.init();
   applyLayout(init);
   player = new ClawdPlayer(canvas, init.sets);
-  player.preload(["idle", "idle-doze", "hello", "prompt", "thinking", "bash", "permission", "done", "idle-yawn"]);
+  player.preload(["idle", "idle-doze", "hello", "prompt", "thinking", "bash", "permission", "done"]);
   player.react("hello");
   setTimeout(() => effect("sparkles"), 700);
   if (!init.hasKey && init.brain === "api") {
@@ -585,9 +585,8 @@ function onClawdClick() {
   clicks = clicks.filter((t) => now - t < 1500);
   clicks.push(now);
   if (dozing) {
-    // woken up: stretch, yawn, then open the chat box
+    // woken up: the doze set's exit is his quick stretch; then straight to the chat box
     wake();
-    player.react("idle-yawn", { front: true });
     effect("exclaim");
     bump("hop");
     toggleInput(true);
