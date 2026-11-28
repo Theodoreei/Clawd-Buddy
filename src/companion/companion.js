@@ -106,6 +106,15 @@ function render() {
   }
   $("autoApprove").checked = state.autoApprove;
   $("openAtLogin").checked = state.openAtLogin;
+  $("idleFun").checked = state.idlePrefs.fun;
+  const sa = $("sleepAfter");
+  if (document.activeElement !== sa) {
+    sa.innerHTML = "";
+    for (const sec of state.sleepChoices) {
+      sa.append(new Option(sec === 0 ? "Never" : sec < 60 ? `${sec} seconds` : sec === 60 ? "1 minute" : `${sec / 60} minutes`, String(sec)));
+    }
+    sa.value = String(state.idlePrefs.sleepAfter);
+  }
 
   // API key
   const k = state.apiKey;
@@ -409,3 +418,12 @@ document.querySelectorAll('input[name="ccMode"]').forEach((r) =>
     render();
   })
 );
+
+$("idleFun").addEventListener("change", async (e) => {
+  state = await api.set("idleFun", e.target.checked);
+  render();
+});
+$("sleepAfter").addEventListener("change", async (e) => {
+  state = await api.set("sleepAfter", Number(e.target.value));
+  render();
+});

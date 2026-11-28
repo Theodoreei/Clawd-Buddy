@@ -32,6 +32,7 @@ const PET_REACTIONS = ["idle-heart", "hello", "great-question", "right", "idle-j
   applyLayout(init);
   player = new ClawdPlayer(canvas, init.sets);
   player.preload(["idle", "idle-doze", "hello", "prompt", "thinking", "bash", "permission", "done"]);
+  setIdlePrefs(init.idlePrefs);
   player.react("hello");
   setTimeout(() => effect("sparkles"), 700);
   if (!init.hasKey && init.brain === "api") {
@@ -66,6 +67,7 @@ window.buddy.on((msg) => {
       bump("shake");
       return say("🧹 Memory wiped! Hi, I'm Clawd… have we met? 😄 What can I do for you?", { fade: 8000 });
     case "layout": return applyLayout(msg);
+    case "idle-prefs": return setIdlePrefs(msg);
     case "model": return onModel(msg);
     case "notify": return onNotify(msg);
     case "context": return onContext(msg);
@@ -261,7 +263,6 @@ function onTurnEnd({ ok, usedTools }) {
     }
   }
   lastInteraction = Date.now();
-  nextFidget = Date.now() + 6000;
   scheduleBubbleFade(30000);
   // Anything that came in while he was working gets shown a moment later.
   if (notifyQueue.length) setTimeout(flushNotifications, 8000);
@@ -612,32 +613,44 @@ function onClawdClick() {
   toggleInput(true);
 }
 
-// ---------------------------------------------------------------- sleeping when idle
-// With nothing to do, Clawd dozes off (MyClawd "idle-doze") and snores. Anything that
-// gives him something to do wakes him; the set's exit is his wake-up stretch.
-const SLEEP_AFTER_MS = 45000;
-
-// While awake with nothing to do, he fidgets: a random idle animation every few seconds,
-// then a yawn just before he dozes off.
-const FIDGETS = ["idle-look", "idle-walk", "idle-juggle", "idle-coffee", "idle-book", "idle-swag", "idle-heart", "idle-chat", "radio", "learned"];
+// ---------------------------------------------------------------- idle and sleeping
+// With nothing to do, Clawd waits, yawns, then dozes off (MyClawd "idle-doze") and snores.
+// Anything that gives him something to do wakes him; the set's exit is his wake-up stretch.
+// Companion › General: "Improved personal idle animations" makes him do his own thing
+// while he waits (about 20 s each), and "Fall asleep after" sets when he dozes off (0 = never).
+const ACTIVITY_MS = 20000;
+const ACTIVITIES = ["radio", "dj", "idle-book", "idle-coffee", "idle-swag", "idle-juggle", "idle-walk", "idle-look", "idle-chat", "idle-heart"];
+const ACTIVITY_EFFECT = { radio: "music", dj: "music", "idle-heart": "hearts" };
 const CHATTY = ["right", "idle-heart", "great-question", "hello", "proceed", "idle-swag"];
-let nextFidget = Date.now() + 6000;
-let lastFidget = null;
+let idlePrefs = { fun: false, sleepAfter: 30 };
+let activity = null; // {name, until}
+let lastActivity = null;
 let yawned = false;
 
-function fidget() {
-  const choices = FIDGETS.filter((n) => n !== lastFidget && player.has(n));
-  lastFidget = choices[Math.floor(Math.random() * choices.length)];
-  player.react(lastFidget);
-  if (lastFidget === "idle-heart") effect("hearts");
-  else if (lastFidget === "radio") effect("music");
+function setIdlePrefs(p) {
+  idlePrefs = { fun: !!(p && p.fun), sleepAfter: p && Number.isFinite(p.sleepAfter) ? p.sleepAfter : 30 };
+  if (!idlePrefs.fun) stopActivity();
+  lastInteraction = Date.now();
+}
+
+function stopActivity() {
+  activity = null;
+  if (!dozing) player.setIdle("idle");
+}
+
+function startActivity() {
+  const choices = ACTIVITIES.filter((n) => n !== lastActivity && player.has(n));
+  const name = choices[Math.floor(Math.random() * choices.length)];
+  lastActivity = name;
+  activity = { name, until: Date.now() + ACTIVITY_MS };
+  player.setIdle(name); // as his idle it loops, and any task or reaction still takes over at once
 }
 
 function wake() {
   lastInteraction = Date.now();
-  nextFidget = Date.now() + 6000;
   if (dozing) {
     dozing = false;
+    activity = null;
     player.setIdle("idle");
   }
 }
@@ -649,27 +662,42 @@ function idleTick() {
   if (occupied) {
     if (dozing) wake();
     else lastInteraction = Date.now();
-    nextFidget = Math.max(nextFidget, Date.now() + 5000);
+    return;
+  }
+  if (dozing) {
+    if (player.current() === "idle-doze" && Math.random() < 0.12) effect("zzz");
     return;
   }
   const quiet = Date.now() - lastInteraction;
-  if (!dozing && quiet < SLEEP_AFTER_MS) {
-    yawned = false;
-    const playingReaction = player.queue && player.queue.length;
-    if (Date.now() > nextFidget && !playingReaction) {
-      fidget();
-      nextFidget = Date.now() + 7000 + Math.random() * 6000;
+  const sleepMs = idlePrefs.sleepAfter * 1000;
+  if (sleepMs > 0 && quiet > sleepMs) {
+    if (!yawned) {
+      yawned = true;
+      if (activity) stopActivity();
+      player.react("idle-yawn");
+      return;
     }
-  } else if (!dozing && !yawned) {
-    yawned = true;
-    player.react("idle-yawn");
+    if (quiet > sleepMs + 2500) {
+      dozing = true;
+      activity = null;
+      player.setIdle("idle-doze");
+    }
     return;
   }
-  if (!dozing && quiet > SLEEP_AFTER_MS + 2500) {
-    dozing = true;
-    player.setIdle("idle-doze");
+  yawned = false;
+  if (!idlePrefs.fun) return;
+  // Improved idle: a new thing to do every ~20 s, with a short plain-idle breather in between.
+  if (activity && activity.name && Date.now() > activity.until) {
+    stopActivity();
+    activity = { name: null, until: Date.now() + 2000 };
+  } else if (!activity || (!activity.name && Date.now() > activity.until)) {
+    if (quiet > 3000 && !(player.queue && player.queue.length)) {
+      startActivity();
+      if (ACTIVITY_EFFECT[activity.name]) effect(ACTIVITY_EFFECT[activity.name]);
+    }
+  } else if (activity.name && ACTIVITY_EFFECT[activity.name] && Math.random() < 0.08) {
+    effect(ACTIVITY_EFFECT[activity.name]);
   }
-  if (dozing && player.current() === "idle-doze" && Math.random() < 0.12) effect("zzz");
 }
 
 // ---------------------------------------------------------------- effects

@@ -485,6 +485,12 @@ function openCompanion(section) {
   });
 }
 
+// Companion › General: "Improved personal idle animations" and when he falls asleep.
+const SLEEP_CHOICES = [10, 20, 30, 45, 60, 120, 300, 0]; // seconds; 0 = never
+function idlePrefs() {
+  return { fun: !!settings.idleFun, sleepAfter: SLEEP_CHOICES.includes(settings.sleepAfter) ? settings.sleepAfter : 30 };
+}
+
 function companionState() {
   const key = dec(settings.apiKeyEnc);
   const envKey = process.env.ANTHROPIC_API_KEY;
@@ -495,6 +501,8 @@ function companionState() {
   } catch {}
   return {
     brain: settings.brain,
+    idlePrefs: idlePrefs(),
+    sleepChoices: SLEEP_CHOICES,
     chats,
     connectedChat: settings.brain === "claude-code" && agent ? agent.ccBrain.title : null,
     models: Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label, blurb: m.blurb })),
@@ -647,6 +655,7 @@ ipcMain.handle("init", () => ({
   model: settings.model,
   modelLabel: MODELS[settings.model].label,
   shortcut: "⌘⇧Space",
+  idlePrefs: idlePrefs(),
 }));
 ipcMain.on("send", (_e, text) => {
   if (typeof text === "string" && text.trim()) agent.send(text.trim());
@@ -685,6 +694,12 @@ ipcMain.handle("c:set", (_e, { key, value }) => {
     saveSettings();
     send("settings", { autoApprove: settings.autoApprove });
   } else if (key === "openAtLogin") app.setLoginItemSettings({ openAtLogin: !!value });
+  else if (key === "idleFun" || (key === "sleepAfter" && SLEEP_CHOICES.includes(Number(value)))) {
+    if (key === "idleFun") settings.idleFun = !!value;
+    else settings.sleepAfter = Number(value);
+    saveSettings();
+    send("idle-prefs", idlePrefs());
+  }
   refreshMenus();
   return companionState();
 });

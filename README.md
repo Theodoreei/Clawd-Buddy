@@ -42,8 +42,7 @@ The first time, Clawd asks for your API key. It's stored encrypted with the macO
 | × on his speech bubble | dismisses it |
 
 Clicks go straight through the clear parts of his window to whatever is behind it.
-With nothing to do, he fidgets (looks around, walks, juggles, sips coffee…), then yawns and falls
-asleep; anything you ask wakes him up.
+With nothing to do, he waits, then yawns and falls asleep; anything you ask wakes him up.
 
 ## Two brains: API key or your Claude account
 
@@ -72,7 +71,11 @@ read them, so only Code-tab and Claude Code chats are listed.
 Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open it.
 (`open -a "Clawd Buddy" --args --companion` works too.)
 
-- **General:** model, size, auto-approve, open at login.
+- **General:** model, size, auto-approve, open at login, and **Idle**:
+  - **Improved personal idle animations** (off by default): while he waits, Clawd does his own
+    thing for about 20 seconds at a time: radio, DJing, reading, coffee, showing off, juggling,
+    walking…
+  - **Fall asleep after:** 10 seconds to 5 minutes, or never (default 30 seconds).
 - **API key:** change, test or remove your Anthropic API key.
 - **Connections:**
   - **GitHub:** click **Use my GitHub CLI sign-in** (if you've run `gh auth login`) or paste a
@@ -123,9 +126,10 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
 - **His own reactions:** Claude writes tags like `[[celebrate:confetti]]` or `[[sorry:sweat]]` in
   its reply to act things out, usually 2-3 per reply. All 129 MyClawd sets are available, plus particles (hearts, sparkles,
   confetti, ?, !, zzz, sweat, music) and squash/hop/shake motion.
-- **Fidgets:** while he waits he plays a random idle animation every 7-13 seconds.
-- **Sleep:** after about 45 quiet seconds he yawns, dozes off and snores; click him and he
-  stretches awake.
+- **Idle:** turn on *Improved personal idle animations* in the companion and he keeps himself
+  busy while he waits, about 20 seconds per activity.
+- **Sleep:** after 30 quiet seconds (change it in the companion) he yawns, dozes off and snores;
+  click him and he stretches awake.
 
 ## Models
 
