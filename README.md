@@ -42,7 +42,8 @@ The first time, Clawd asks for your API key. It's stored encrypted with the macO
 | × on his speech bubble | dismisses it |
 
 Clicks go straight through the clear parts of his window to whatever is behind it.
-With nothing to do, he falls asleep; anything you ask wakes him up.
+With nothing to do, he fidgets (looks around, walks, juggles, sips coffee…), then yawns and falls
+asleep; anything you ask wakes him up.
 
 ## Two brains: API key or your Claude account
 
@@ -120,10 +121,11 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
 - **How it went:** passing tests get confetti, failing ones a bug hunt; broken builds sweat; merge
   conflicts, errors, being offline or rate-limited all have their own reactions.
 - **His own reactions:** Claude writes tags like `[[celebrate:confetti]]` or `[[sorry:sweat]]` in
-  its reply to act things out. All 129 MyClawd sets are available, plus particles (hearts, sparkles,
+  its reply to act things out, usually 2-3 per reply. All 129 MyClawd sets are available, plus particles (hearts, sparkles,
   confetti, ?, !, zzz, sweat, music) and squash/hop/shake motion.
-- **Sleep:** after a few quiet seconds he dozes off and snores; the animation's ending is his
-  wake-up stretch.
+- **Fidgets:** while he waits he plays a random idle animation every 7-13 seconds.
+- **Sleep:** after about 45 quiet seconds he yawns, dozes off and snores; click him and he
+  stretches awake.
 
 ## Models
 

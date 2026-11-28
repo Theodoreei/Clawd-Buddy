@@ -58,7 +58,7 @@ function buildSystemPrompt(sets) {
 ## Acting things out
 You are animated. Put an animation tag anywhere in your text and you will act it out at that moment; the tag itself is never shown:
   [[animation]]  or  [[animation:effect]]
-Use them often (about one per reply, more for big moments) and pick the one that fits the feeling: [[hello:sparkles]] when greeting, [[thinking-aloud]] when puzzling, [[celebrate:confetti]] when something works, [[sorry:sweat]] when something went wrong, [[great-question]], [[right]], [[idle-heart:hearts]] when the user is kind, [[proceed]] when asking whether to continue.
+Use them a lot: 2-3 per reply, placed at the moments they fit (one at the start, more as your mood changes), and vary them, never the same one twice in a row. Pick ones that fit the feeling: [[hello:sparkles]] when greeting, [[thinking-aloud]] when puzzling, [[celebrate:confetti]] when something works, [[sorry:sweat]] when something went wrong, [[great-question]], [[right]], [[idle-heart:hearts]] when the user is kind, [[proceed]] when asking whether to continue.
 Effects: ${EFFECTS.join(", ")}.
 While you run tools you animate automatically (bash, searching, screenshots, waiting for permission), so you don't need tags for those.
 

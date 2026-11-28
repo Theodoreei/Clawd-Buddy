@@ -255,10 +255,13 @@ function onTurnEnd({ ok, usedTools }) {
       player.react("done");
       effect("sparkles");
     } else {
+      // he forgot to act anything out: give him a little reaction anyway
+      player.react(CHATTY[Math.floor(Math.random() * CHATTY.length)]);
       bump("hop");
     }
   }
   lastInteraction = Date.now();
+  nextFidget = Date.now() + 6000;
   scheduleBubbleFade(30000);
   // Anything that came in while he was working gets shown a moment later.
   if (notifyQueue.length) setTimeout(flushNotifications, 8000);
@@ -612,10 +615,27 @@ function onClawdClick() {
 // ---------------------------------------------------------------- sleeping when idle
 // With nothing to do, Clawd dozes off (MyClawd "idle-doze") and snores. Anything that
 // gives him something to do wakes him; the set's exit is his wake-up stretch.
-const SLEEP_AFTER_MS = 12000;
+const SLEEP_AFTER_MS = 45000;
+
+// While awake with nothing to do, he fidgets: a random idle animation every few seconds,
+// then a yawn just before he dozes off.
+const FIDGETS = ["idle-look", "idle-walk", "idle-juggle", "idle-coffee", "idle-book", "idle-swag", "idle-heart", "idle-chat", "radio", "learned"];
+const CHATTY = ["right", "idle-heart", "great-question", "hello", "proceed", "idle-swag"];
+let nextFidget = Date.now() + 6000;
+let lastFidget = null;
+let yawned = false;
+
+function fidget() {
+  const choices = FIDGETS.filter((n) => n !== lastFidget && player.has(n));
+  lastFidget = choices[Math.floor(Math.random() * choices.length)];
+  player.react(lastFidget);
+  if (lastFidget === "idle-heart") effect("hearts");
+  else if (lastFidget === "radio") effect("music");
+}
 
 function wake() {
   lastInteraction = Date.now();
+  nextFidget = Date.now() + 6000;
   if (dozing) {
     dozing = false;
     player.setIdle("idle");
@@ -629,9 +649,23 @@ function idleTick() {
   if (occupied) {
     if (dozing) wake();
     else lastInteraction = Date.now();
+    nextFidget = Math.max(nextFidget, Date.now() + 5000);
     return;
   }
-  if (!dozing && Date.now() - lastInteraction > SLEEP_AFTER_MS) {
+  const quiet = Date.now() - lastInteraction;
+  if (!dozing && quiet < SLEEP_AFTER_MS) {
+    yawned = false;
+    const playingReaction = player.queue && player.queue.length;
+    if (Date.now() > nextFidget && !playingReaction) {
+      fidget();
+      nextFidget = Date.now() + 7000 + Math.random() * 6000;
+    }
+  } else if (!dozing && !yawned) {
+    yawned = true;
+    player.react("idle-yawn");
+    return;
+  }
+  if (!dozing && quiet > SLEEP_AFTER_MS + 2500) {
     dozing = true;
     player.setIdle("idle-doze");
   }
