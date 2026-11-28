@@ -505,7 +505,9 @@ $("denyBtn").addEventListener("click", () => answerApproval("deny"));
 
 window.addEventListener("blur", () => {
   if (!busy && !promptInput.value && pendingApproval == null) inputRow.classList.add("hidden");
+  startRound(); // you clicked off Clawd: he goes back to his own things
 });
+window.addEventListener("focus", () => stopRound());
 
 // ---------------------------------------------------------------- click-through
 // The window covers a big clear area; only Clawd's own pixels, the bubble and the input take the mouse.
@@ -618,14 +620,37 @@ function onClawdClick() {
 // Anything that gives him something to do wakes him; the set's exit is his wake-up stretch.
 // Companion › General: "Improved personal idle animations" makes him do his own thing
 // while he waits (about 20 s each), and "Fall asleep after" sets when he dozes off (0 = never).
+// Clicking off Clawd (his window loses focus) always starts one round through the idle
+// activities (music, coffee, juggling...), whatever the toggle says; then the sleep timer runs.
 const ACTIVITY_MS = 20000;
-const ACTIVITIES = ["radio", "dj", "idle-book", "idle-coffee", "idle-swag", "idle-juggle", "idle-walk", "idle-look", "idle-chat", "idle-heart"];
-const ACTIVITY_EFFECT = { radio: "music", dj: "music", "idle-heart": "hearts" };
+const ACTIVITIES = ["radio", "dj", "disco", "idle-book", "idle-coffee", "idle-swag", "idle-juggle", "idle-walk", "idle-look", "idle-chat", "idle-heart"];
+const ACTIVITY_EFFECT = { radio: "music", dj: "music", disco: "music", "idle-heart": "hearts" };
 const CHATTY = ["right", "idle-heart", "great-question", "hello", "proceed", "idle-swag"];
 let idlePrefs = { fun: false, sleepAfter: 30 };
 let activity = null; // {name, until}
 let lastActivity = null;
 let yawned = false;
+let round = null; // activities still to play after you clicked off Clawd
+
+function startRound() {
+  if (busy || pendingApproval != null) return;
+  const names = ACTIVITIES.filter((n) => player && player.has(n));
+  for (let i = names.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [names[i], names[j]] = [names[j], names[i]];
+  }
+  if (names[0] === lastActivity) names.push(names.shift());
+  round = names;
+  activity = { name: null, until: Date.now() + 1200 }; // first one starts right away
+}
+
+function stopRound() {
+  if (!round) return;
+  round = null;
+  if (activity && activity.name) stopActivity();
+  activity = null;
+  lastInteraction = Date.now();
+}
 
 function setIdlePrefs(p) {
   idlePrefs = { fun: !!(p && p.fun), sleepAfter: p && Number.isFinite(p.sleepAfter) ? p.sleepAfter : 30 };
@@ -639,8 +664,11 @@ function stopActivity() {
 }
 
 function startActivity() {
-  const choices = ACTIVITIES.filter((n) => n !== lastActivity && player.has(n));
-  const name = choices[Math.floor(Math.random() * choices.length)];
+  let name = round && round.shift();
+  if (!name) {
+    const choices = ACTIVITIES.filter((n) => n !== lastActivity && player.has(n));
+    name = choices[Math.floor(Math.random() * choices.length)];
+  }
   lastActivity = name;
   activity = { name, until: Date.now() + ACTIVITY_MS };
   player.setIdle(name); // as his idle it loops, and any task or reaction still takes over at once
@@ -660,6 +688,7 @@ function idleTick() {
   const inputInUse = !inputRow.classList.contains("hidden") && (document.activeElement === promptInput || promptInput.value);
   const occupied = busy || dragging || pendingApproval != null || !keyForm.classList.contains("hidden") || inputInUse;
   if (occupied) {
+    if (round) stopRound(); // a task or a chat takes over; click off again for a new round
     if (dozing) wake();
     else lastInteraction = Date.now();
     return;
@@ -668,6 +697,7 @@ function idleTick() {
     if (player.current() === "idle-doze" && Math.random() < 0.12) effect("zzz");
     return;
   }
+  if (round) return roundTick();
   const quiet = Date.now() - lastInteraction;
   const sleepMs = idlePrefs.sleepAfter * 1000;
   if (sleepMs > 0 && quiet > sleepMs) {
@@ -697,6 +727,31 @@ function idleTick() {
     }
   } else if (activity.name && ACTIVITY_EFFECT[activity.name] && Math.random() < 0.08) {
     effect(ACTIVITY_EFFECT[activity.name]);
+  }
+}
+
+// One round after clicking off: each activity for ~20 s with a short breather, then the
+// normal idle (and sleep timer) starts counting from the end of the round.
+function roundTick() {
+  if (dozing) {
+    dozing = false;
+    player.setIdle("idle");
+  }
+  const now = Date.now();
+  if (activity && activity.name) {
+    if (now > activity.until) {
+      stopActivity();
+      activity = { name: null, until: now + 2000 };
+      if (!round.length) {
+        round = null;
+        activity = null;
+        lastInteraction = now;
+      }
+    } else if (ACTIVITY_EFFECT[activity.name] && Math.random() < 0.08) effect(ACTIVITY_EFFECT[activity.name]);
+  } else if (!activity || now > activity.until) {
+    if (player.queue && player.queue.length) return;
+    startActivity();
+    if (ACTIVITY_EFFECT[activity.name]) effect(ACTIVITY_EFFECT[activity.name]);
   }
 }
 

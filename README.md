@@ -126,9 +126,11 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
 - **His own reactions:** Claude writes tags like `[[celebrate:confetti]]` or `[[sorry:sweat]]` in
   its reply to act things out, usually 2-3 per reply. All 129 MyClawd sets are available, plus particles (hearts, sparkles,
   confetti, ?, !, zzz, sweat, music) and squash/hop/shake motion.
-- **Idle:** turn on *Improved personal idle animations* in the companion and he keeps himself
-  busy while he waits, about 20 seconds per activity.
-- **Sleep:** after 30 quiet seconds (change it in the companion) he yawns, dozes off and snores;
+- **Idle:** when you click off Clawd, he goes through his idle activities one by one, about 20
+  seconds each: radio, DJing, disco, coffee, juggling, reading… Turn on *Improved personal idle
+  animations* in the companion and he keeps himself busy like that whenever he waits.
+- **Sleep:** after 30 quiet seconds (change it in the companion; after clicking off, it counts
+  from the end of that round) he yawns, dozes off and snores;
   click him and he stretches awake.
 
 ## Models
