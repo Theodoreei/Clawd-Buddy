@@ -488,7 +488,7 @@ function openCompanion(section) {
 // Companion › General: "Improved personal idle animations" and when he falls asleep.
 const SLEEP_CHOICES = [10, 20, 30, 45, 60, 120, 300, 0]; // seconds; 0 = never
 function idlePrefs() {
-  return { fun: !!settings.idleFun, sleepAfter: SLEEP_CHOICES.includes(settings.sleepAfter) ? settings.sleepAfter : 30 };
+  return { fun: !!settings.idleFun, sleepAfter: SLEEP_CHOICES.includes(settings.sleepAfter) ? settings.sleepAfter : 20 };
 }
 
 function companionState() {

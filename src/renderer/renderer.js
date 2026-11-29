@@ -620,13 +620,13 @@ function onClawdClick() {
 // Anything that gives him something to do wakes him; the set's exit is his wake-up stretch.
 // Companion › General: "Improved personal idle animations" makes him do his own thing
 // while he waits (about 20 s each), and "Fall asleep after" sets when he dozes off (0 = never).
-// Clicking off Clawd (his window loses focus) always starts one round through the idle
-// activities (music, coffee, juggling...), whatever the toggle says; then the sleep timer runs.
+// While the chat is open he stays awake and does random activities. Clicking off Clawd shuffles
+// a fresh round of them (music, coffee, juggling...) until the sleep timer runs out.
 const ACTIVITY_MS = 20000;
 const ACTIVITIES = ["radio", "dj", "disco", "idle-book", "idle-coffee", "idle-swag", "idle-juggle", "idle-walk", "idle-look", "idle-chat", "idle-heart"];
 const ACTIVITY_EFFECT = { radio: "music", dj: "music", disco: "music", "idle-heart": "hearts" };
 const CHATTY = ["right", "idle-heart", "great-question", "hello", "proceed", "idle-swag"];
-let idlePrefs = { fun: false, sleepAfter: 30 };
+let idlePrefs = { fun: false, sleepAfter: 20 };
 let activity = null; // {name, until}
 let lastActivity = null;
 let yawned = false;
@@ -641,19 +641,15 @@ function startRound() {
   }
   if (names[0] === lastActivity) names.push(names.shift());
   round = names;
-  activity = { name: null, until: Date.now() + 1200 }; // first one starts right away
+  if (!(activity && activity.name)) activity = { name: null, until: Date.now() + 1200 }; // starts right away
 }
 
 function stopRound() {
-  if (!round) return;
   round = null;
-  if (activity && activity.name) stopActivity();
-  activity = null;
-  lastInteraction = Date.now();
 }
 
 function setIdlePrefs(p) {
-  idlePrefs = { fun: !!(p && p.fun), sleepAfter: p && Number.isFinite(p.sleepAfter) ? p.sleepAfter : 30 };
+  idlePrefs = { fun: !!(p && p.fun), sleepAfter: p && Number.isFinite(p.sleepAfter) ? p.sleepAfter : 20 };
   if (!idlePrefs.fun) stopActivity();
   lastInteraction = Date.now();
 }
@@ -683,27 +679,43 @@ function wake() {
   }
 }
 
+let chatWasOpen = false;
+
 function idleTick() {
   if (!player) return;
-  const inputInUse = !inputRow.classList.contains("hidden") && (document.activeElement === promptInput || promptInput.value);
-  const occupied = busy || dragging || pendingApproval != null || !keyForm.classList.contains("hidden") || inputInUse;
+  const occupied = busy || dragging || pendingApproval != null || !keyForm.classList.contains("hidden");
   if (occupied) {
-    if (round) stopRound(); // a task or a chat takes over; click off again for a new round
+    if (round) stopRound(); // a task takes over; click off again for a new round
     if (dozing) wake();
     else lastInteraction = Date.now();
     return;
+  }
+  // While the chat box or his speech bubble is open he never dozes off; when it closes,
+  // "Fall asleep after" counts from that moment.
+  const chatOpen = !inputRow.classList.contains("hidden") || !bubble.classList.contains("hidden");
+  if (chatOpen) {
+    chatWasOpen = true;
+    if (dozing) wake();
+    lastInteraction = Date.now();
+    yawned = false;
+  } else if (chatWasOpen) {
+    chatWasOpen = false; // chat just closed: keep at it until the sleep timer runs out
+    lastInteraction = Date.now();
+    startRound();
   }
   if (dozing) {
     if (player.current() === "idle-doze" && Math.random() < 0.12) effect("zzz");
     return;
   }
-  if (round) return roundTick();
-  const quiet = Date.now() - lastInteraction;
+  const now = Date.now();
+  const quiet = now - lastInteraction;
   const sleepMs = idlePrefs.sleepAfter * 1000;
-  if (sleepMs > 0 && quiet > sleepMs) {
+  if (!chatOpen && sleepMs > 0 && quiet > sleepMs) {
+    round = null;
     if (!yawned) {
       yawned = true;
       if (activity) stopActivity();
+      activity = null;
       player.react("idle-yawn");
       return;
     }
@@ -715,41 +727,21 @@ function idleTick() {
     return;
   }
   yawned = false;
-  if (!idlePrefs.fun) return;
-  // Improved idle: a new thing to do every ~20 s, with a short plain-idle breather in between.
-  if (activity && activity.name && Date.now() > activity.until) {
-    stopActivity();
-    activity = { name: null, until: Date.now() + 2000 };
-  } else if (!activity || (!activity.name && Date.now() > activity.until)) {
-    if (quiet > 3000 && !(player.queue && player.queue.length)) {
-      startActivity();
-      if (ACTIVITY_EFFECT[activity.name]) effect(ACTIVITY_EFFECT[activity.name]);
-    }
-  } else if (activity.name && ACTIVITY_EFFECT[activity.name] && Math.random() < 0.08) {
-    effect(ACTIVITY_EFFECT[activity.name]);
+  // Random activities while the chat is open, after you clicked off him, or always with the
+  // "Improved personal idle animations" toggle: a new one every ~20 s, with a short breather.
+  if (!chatOpen && !round && !idlePrefs.fun) {
+    if (activity) stopActivity();
+    return;
   }
-}
-
-// One round after clicking off: each activity for ~20 s with a short breather, then the
-// normal idle (and sleep timer) starts counting from the end of the round.
-function roundTick() {
-  if (dozing) {
-    dozing = false;
-    player.setIdle("idle");
-  }
-  const now = Date.now();
   if (activity && activity.name) {
     if (now > activity.until) {
       stopActivity();
       activity = { name: null, until: now + 2000 };
-      if (!round.length) {
-        round = null;
-        activity = null;
-        lastInteraction = now;
-      }
+      if (round && !round.length) round = null;
     } else if (ACTIVITY_EFFECT[activity.name] && Math.random() < 0.08) effect(ACTIVITY_EFFECT[activity.name]);
   } else if (!activity || now > activity.until) {
     if (player.queue && player.queue.length) return;
+    if (!chatOpen && !round && !activity && quiet < 3000) return;
     startActivity();
     if (ACTIVITY_EFFECT[activity.name]) effect(ACTIVITY_EFFECT[activity.name]);
   }

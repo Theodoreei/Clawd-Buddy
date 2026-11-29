@@ -42,7 +42,7 @@ The first time, Clawd asks for your API key. It's stored encrypted with the macO
 | × on his speech bubble | dismisses it |
 
 Clicks go straight through the clear parts of his window to whatever is behind it.
-With nothing to do, he waits, then yawns and falls asleep; anything you ask wakes him up.
+About 20 seconds after you close his chat, he yawns and falls asleep; anything you ask wakes him up.
 
 ## Two brains: API key or your Claude account
 
@@ -75,7 +75,8 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
   - **Improved personal idle animations** (off by default): while he waits, Clawd does his own
     thing for about 20 seconds at a time: radio, DJing, reading, coffee, showing off, juggling,
     walking…
-  - **Fall asleep after:** 10 seconds to 5 minutes, or never (default 30 seconds).
+  - **Fall asleep after:** 10 seconds to 5 minutes, or never (default 20 seconds), counted from
+    when you close the chat.
 - **API key:** change, test or remove your Anthropic API key.
 - **Connections:**
   - **GitHub:** click **Use my GitHub CLI sign-in** (if you've run `gh auth login`) or paste a
@@ -126,11 +127,11 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
 - **His own reactions:** Claude writes tags like `[[celebrate:confetti]]` or `[[sorry:sweat]]` in
   its reply to act things out, usually 2-3 per reply. All 129 MyClawd sets are available, plus particles (hearts, sparkles,
   confetti, ?, !, zzz, sweat, music) and squash/hop/shake motion.
-- **Idle:** when you click off Clawd, he goes through his idle activities one by one, about 20
-  seconds each: radio, DJing, disco, coffee, juggling, reading… Turn on *Improved personal idle
-  animations* in the companion and he keeps himself busy like that whenever he waits.
-- **Sleep:** after 30 quiet seconds (change it in the companion; after clicking off, it counts
-  from the end of that round) he yawns, dozes off and snores;
+- **Idle:** while his chat is open, and after you close it or click off him, he does his idle
+  activities one by one, about 20 seconds each: radio, DJing, disco, coffee, juggling, reading…
+  Turn on *Improved personal idle animations* in the companion and he never stops.
+- **Sleep:** he never dozes off while the chat is open; about 20 seconds after you close it
+  (change it in the companion) he yawns, dozes off and snores;
   click him and he stretches awake.
 
 ## Models
