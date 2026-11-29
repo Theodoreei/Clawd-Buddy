@@ -158,8 +158,10 @@ class ClawdPlayer {
       this._load(name);
       return false;
     }
-    const once = this.queue.length > 0 && this.queue[0].name === name;
-    this.cur = { name, set, phase: "enter", once, loopsDone: 0, lastLoop: -1 };
+    // A one-shot reaction remembers its own queue item, so a reaction pushed in front of it
+    // later can't make it lose track of when it's finished.
+    const item = this.queue.length > 0 && this.queue[0].name === name ? this.queue[0] : null;
+    this.cur = { name, set, phase: "enter", once: !!item, item, loopsDone: 0, lastLoop: -1 };
     this._startPhase("enter");
     if (this.onChange) this.onChange(name);
     return true;
@@ -196,13 +198,16 @@ class ClawdPlayer {
     if (c.phase === "loop") {
       c.loopsDone++;
       if (c.once) {
-        const item = this.queue[0];
-        if (item && item.name === c.name && c.loopsDone >= item.loops) {
-          this.queue.shift();
+        const idx = this.queue.indexOf(c.item);
+        // Done once it has played its loops, or if its item was dropped from the queue.
+        if (idx === -1 || c.loopsDone >= c.item.loops) {
+          if (idx !== -1) this.queue.splice(idx, 1);
           c.once = false;
+          c.item = null;
           // the same set again? keep looping without exit/enter
           if (this.desired() === c.name) {
-            c.once = this.queue.length > 0 && this.queue[0].name === c.name;
+            c.item = this.queue.length > 0 && this.queue[0].name === c.name ? this.queue[0] : null;
+            c.once = !!c.item;
             c.loopsDone = 0;
             this._startPhase("loop");
             return;
