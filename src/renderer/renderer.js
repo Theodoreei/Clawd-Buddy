@@ -35,7 +35,7 @@ const PET_REACTIONS = ["idle-heart", "hello", "great-question", "right", "idle-j
   setIdlePrefs(init.idlePrefs);
   player.react("hello");
   setTimeout(() => effect("sparkles"), 700);
-  if (!init.hasKey && init.brain === "api") {
+  if (!init.hasKey && init.brain === "api" && !init.keyLocked) {
     setTimeout(() => showKeyForm("Hi! I'm Clawd 👋 Paste your Anthropic API key so I can think and help you out."), 1600);
   } else {
     setTimeout(() => say(`Hi! Click me or press ${init.shortcut} to chat. Drag me anywhere, right-click for options.`, { fade: 9000 }), 1600);
@@ -54,7 +54,14 @@ window.buddy.on((msg) => {
     case "approval": return onApproval(msg);
     case "turn-end": return onTurnEnd(msg);
     case "error": return onError(msg);
-    case "need-key": return showKeyForm(msg.reason === "change" ? "Paste a new Anthropic API key:" : "I need an Anthropic API key to think. Paste one here:");
+    case "resumed": return onResumed(msg);
+    case "need-key":
+      if (msg.reason === "locked") {
+        player.react("login", { front: true });
+        effect("sweat");
+        return say("My API key is still locked in your Keychain (your Mac just started or woke up). Try again in a moment.", { fade: 12000 });
+      }
+      return showKeyForm(msg.reason === "change" ? "Paste a new Anthropic API key:" : "I need an Anthropic API key to think. Paste one here:");
     case "toggle-input": return toggleInput();
     case "new-chat": return onNewChat();
     case "memory-cleared":
@@ -285,6 +292,27 @@ function onError({ anim, message }) {
   if (anim !== "interrupt") bubble.classList.add("error");
   showBubble();
   scheduleBubbleFade(30000);
+}
+
+// The Mac woke up, unlocked or just started: forget anything that was mid-way (a drag, an
+// animation left from before) and start the idle timer fresh.
+function onResumed({ hasKey, keyLocked }) {
+  if (!player) return;
+  if (dragging || downAt) {
+    dragging = false;
+    downAt = null;
+    stage.classList.remove("carried");
+    window.buddy.dragEnd();
+  }
+  // The key form came up only because the Keychain was still locked: the key works now.
+  if (hasKey && !keyLocked && !keyForm.classList.contains("hidden")) {
+    keyForm.classList.add("hidden");
+    hideBubble();
+  }
+  if (!busy && pendingApproval == null && keyForm.classList.contains("hidden")) player.setMode(null);
+  if (dozing) wake();
+  lastInteraction = Date.now();
+  yawned = false;
 }
 
 // ---------------------------------------------------------------- notifications
@@ -572,10 +600,11 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerup", (e) => {
   if (!downAt) return;
-  canvas.releasePointerCapture(e.pointerId);
+  const wasDragging = dragging;
   downAt = null;
-  if (dragging) {
-    dragging = false;
+  dragging = false; // before releasing, so the lostpointercapture handler sees nothing to end
+  canvas.releasePointerCapture(e.pointerId);
+  if (wasDragging) {
     window.buddy.dragEnd();
     stage.classList.remove("carried");
     if (!busy) player.setMode(modeBeforeDrag);
@@ -584,6 +613,18 @@ canvas.addEventListener("pointerup", (e) => {
   }
   onClawdClick();
 });
+
+// A drag that never got its pointerup (the Mac slept, the screen locked mid-drag) ends here.
+for (const ev of ["pointercancel", "lostpointercapture"]) {
+  canvas.addEventListener(ev, () => {
+    downAt = null;
+    if (!dragging) return;
+    dragging = false;
+    window.buddy.dragEnd();
+    stage.classList.remove("carried");
+    if (!busy) player.setMode(modeBeforeDrag);
+  });
+}
 
 canvas.addEventListener("contextmenu", (e) => {
   if (!overClawd(e)) return;
@@ -689,6 +730,8 @@ let chatWasOpen = false;
 function idleTick() {
   if (!player) return;
   const occupied = busy || dragging || pendingApproval != null || !keyForm.classList.contains("hidden");
+  // Safety net: a task animation with no task running (left over from a sleep, say) gets dropped.
+  if (!occupied && player.mode) player.setMode(null);
   if (occupied) {
     if (round) stopRound(); // a task takes over; click off again for a new round
     if (dozing) wake();

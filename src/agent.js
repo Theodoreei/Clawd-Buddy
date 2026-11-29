@@ -235,6 +235,18 @@ class Agent extends EventEmitter {
     this.ccBrain.reset();
   }
 
+  // Called after the Mac wakes: a reply that was streaming when it slept usually never resumes
+  // (the connection died), so if nothing arrives within `ms`, stop the turn instead of hanging.
+  checkStalled(ms) {
+    clearTimeout(this._stallTimer);
+    if (!this.busy || this.brain() !== "api") return;
+    const mark = Date.now();
+    this._stallTimer = setTimeout(() => {
+      const quiet = !this.lastStreamAt || this.lastStreamAt < mark;
+      if (this.busy && quiet && !this.runningTool) this.stop();
+    }, ms);
+  }
+
   stop() {
     if (this.abortController) this.abortController.abort();
     this.shell.interrupt();
@@ -442,6 +454,7 @@ class Agent extends EventEmitter {
       return;
     }
     this.busy = true;
+    this.lastStreamAt = Date.now();
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
     this.emit("turn-start");
@@ -534,6 +547,7 @@ class Agent extends EventEmitter {
         const stream = client.beta.messages.stream(params, { signal });
 
         stream.on("streamEvent", (ev) => {
+          this.lastStreamAt = Date.now();
           if (ev.type === "content_block_stop") return clearThinkTimers();
           if (ev.type !== "content_block_start") return;
           const b = ev.content_block;
@@ -655,6 +669,7 @@ class Agent extends EventEmitter {
   }
 
   async runTool(tu, signal) {
+    this.runningTool = true;
     try {
       if (tu.name === "bash") return await this.runBash(tu, signal);
       if (tu.name === "screenshot") return await this.runScreenshot(tu);
@@ -667,6 +682,8 @@ class Agent extends EventEmitter {
     } catch (err) {
       this.emit("emote", { anim: "tool-failure", effect: "sweat" });
       return { type: "tool_result", tool_use_id: tu.id, content: `Tool error: ${err.message}`, is_error: true };
+    } finally {
+      this.runningTool = false;
     }
   }
 

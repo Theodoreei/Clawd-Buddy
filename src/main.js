@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, safeStorage, globalShortcut, protocol, net, shell, dialog, nativeTheme } = require("electron");
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, safeStorage, globalShortcut, protocol, net, shell, dialog, nativeTheme, powerMonitor } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -218,6 +218,10 @@ function saveSettings() {
   } catch (e) {
     console.error("could not save settings", e);
   }
+}
+// A key is saved but the Keychain can't open it right now (just after logging in, for example).
+function keyLocked() {
+  return settings.brain === "api" && !!settings.apiKeyEnc && !dec(settings.apiKeyEnc) && !process.env.ANTHROPIC_API_KEY;
 }
 function getApiKey() {
   return dec(settings.apiKeyEnc) || process.env.ANTHROPIC_API_KEY || null;
@@ -656,7 +660,7 @@ app.whenReady().then(() => {
   for (const ev of ["activity", "emote", "text", "thinking", "tool", "turn-start", "turn-end", "error", "model", "context", "progress"]) {
     agent.on(ev, (p) => send(ev, typeof p === "string" ? { text: p } : p || {}));
   }
-  agent.on("need-key", () => send("need-key", { reason: "missing" }));
+  agent.on("need-key", () => send("need-key", { reason: keyLocked() ? "locked" : "missing" }));
 
   createWindow();
   tray = new Tray(trayImage());
@@ -666,6 +670,24 @@ app.whenReady().then(() => {
   detectClaudeCode().then(refreshMenus);
   startWatchers();
   refreshAppleStatus().then(sendCompanionState);
+
+  // After the Mac sleeps, locks or starts up, put Clawd back in a clean state: drop any animation
+  // left over from before, and if a request was cut off by the sleep, stop waiting for it.
+  const onWake = () => {
+    send("resumed", { hasKey: !!getApiKey(), keyLocked: keyLocked() });
+    if (watchers) watchers.restart();
+    if (agent) agent.checkStalled(20000);
+  };
+  powerMonitor.on("resume", onWake);
+  powerMonitor.on("unlock-screen", onWake);
+  // If the Keychain was still locked at startup, tell Clawd as soon as his key opens.
+  if (keyLocked()) {
+    const retry = setInterval(() => {
+      if (keyLocked()) return;
+      clearInterval(retry);
+      send("resumed", { hasKey: !!getApiKey(), keyLocked: false });
+    }, 3000);
+  }
   setInterval(refreshMenus, 60000); // keeps the menu-bar menu's chat list fresh
   if (process.argv.includes("--companion")) openCompanion();
 });
@@ -681,6 +703,7 @@ app.on("window-all-closed", () => app.quit());
 ipcMain.handle("init", () => ({
   sets,
   hasKey: !!getApiKey(),
+  keyLocked: keyLocked(),
   brain: settings.brain,
   autoApprove: settings.autoApprove,
   flipped: !!settings.flipped,
