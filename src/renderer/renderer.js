@@ -201,7 +201,7 @@ function onTool({ name, detail }) {
   chip.className = "chip";
   const code = document.createElement("code");
   code.textContent = detail.length > 120 ? detail.slice(0, 117) + "…" : detail;
-  const icons = { bash: "▸ ", screenshot: "📸 ", slack: "# ", "claude-code": "⌨︎ ", app: "⇄ ", github: "⎇ ", linear: "◢ " };
+  const icons = { bash: "▸ ", screenshot: "📸 ", slack: "# ", "claude-code": "⌨︎ ", app: "⇄ ", github: "⎇ ", linear: "◢ ", gmail: "✉︎ ", calendar: "📅 ", tasks: "☑︎ ", discord: "💬 " };
   chip.append(icons[name] || "• ", code);
   // keep the list short while Claude Code is busy
   while (tools.children.length > 6) tools.firstElementChild.remove();
@@ -216,7 +216,9 @@ function onApproval({ id, kind, detail }) {
     kind === "screenshot" ? "Can I look at your screen?" :
     kind === "slack" ? "Can I send this Slack message?" :
     kind === "claude-code" ? "Can I start Claude Code on this?" :
-    kind === "claude-code-tool" ? "Can I do this?" : "Can I run this?";
+    kind === "claude-code-tool" ? "Can I do this?" :
+    kind === "calendar" ? "Can I add this to your calendar?" :
+    kind === "tasks" ? "Can I update your to-dos?" : "Can I run this?";
   $("alwaysBtn").classList.toggle("hidden", kind === "slack"); // messages are approved one at a time
   $("approvalDetail").textContent = detail;
   approval.classList.remove("hidden");
@@ -286,7 +288,7 @@ function onError({ anim, message }) {
 }
 
 // ---------------------------------------------------------------- notifications
-// New Slack messages / Linear assignments, summarized. Held back while Clawd is busy.
+// New Slack messages / Linear assignments / reminders, summarized. Held back while Clawd is busy.
 const notifyQueue = [];
 
 function onNotify(n) {
@@ -304,14 +306,17 @@ function flushNotifications() {
 function showNotification(n) {
   wake();
   const slack = n.source === "slack";
+  const reminder = n.source === "reminders";
   // Act out the tag Claude picked, or a sensible default.
   const tag = n.summary && /\[\[([a-z0-9-]+)(?::([a-z]+))?\]\]/i.exec(n.summary);
-  const anim = tag && player.has(tag[1].toLowerCase()) ? tag[1].toLowerCase() : slack ? "new-mail" : "todo-list";
+  const anim = tag && player.has(tag[1].toLowerCase()) ? tag[1].toLowerCase() : slack ? "new-mail" : reminder ? "scheduled-task" : "todo-list";
   player.react(anim, { front: true });
   effect((tag && tag[2]) || "exclaim");
   bump("hop");
 
-  const head = slack
+  const head = reminder
+    ? "⏰ Reminder"
+    : slack
     ? `📬 Slack · ${n.count === 1 ? "new message" : `${n.count} new messages`}`
     : `📋 Linear · ${n.count === 1 ? "new assignment" : `${n.count} new assignments`}`;
   const body = n.summary

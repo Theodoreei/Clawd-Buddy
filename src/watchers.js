@@ -1,10 +1,12 @@
-// Background watchers: new Slack DMs/@mentions and newly assigned Linear issues.
+// Background watchers: new Slack DMs/@mentions, newly assigned Linear issues, and reminders
+// about upcoming events and to-dos (ReminderWatcher lives in personal.js).
 // They only collect new items; main.js has Clawd summarize them in his bubble.
 
 const SLACK_API = process.env.CLAWD_SLACK_API || "https://slack.com/api";
 const LINEAR_API = process.env.CLAWD_LINEAR_API || "https://api.linear.app/graphql";
 const SLACK_EVERY_MS = 60 * 1000;
 const LINEAR_EVERY_MS = 2 * 60 * 1000;
+const REMINDERS_EVERY_MS = Number(process.env.CLAWD_REMINDERS_EVERY_MS) || 5 * 60 * 1000;
 const MAX_REMEMBERED = 400;
 
 async function slack(token, method, params) {
@@ -151,6 +153,10 @@ class Watchers {
     else this.status.slack = null;
     if (cfg.linear) this.start("linear", new LinearWatcher({ ...cfg.linear, state: this.opts.state("linear") }), LINEAR_EVERY_MS);
     else this.status.linear = null;
+    if (cfg.reminders) {
+      const { ReminderWatcher } = require("./personal");
+      this.start("reminders", new ReminderWatcher({ ...cfg.reminders, state: this.opts.state("reminders") }), REMINDERS_EVERY_MS);
+    } else this.status.reminders = null;
     this.opts.onStatus();
   }
 

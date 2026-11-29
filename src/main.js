@@ -8,6 +8,7 @@ const { Agent, captureScreen, MODELS, DEFAULT_MODEL } = require("./agent");
 const { slackTest, findClaudeCode } = require("./integrations");
 const { listChats, timeAgo } = require("./claude-chats");
 const { Watchers } = require("./watchers");
+const { googleSignIn, Apple, discordWho } = require("./personal");
 
 // Where Clawd's thinking comes from: the Claude API (an API key) or the user's own Claude Code,
 // signed in with their Claude account.
@@ -42,9 +43,13 @@ let settings = {
   slack: null, // {tokenEnc, team, user}
   github: null, // {tokenEnc, login, readOnly}
   linear: null, // {tokenEnc, name, org, readOnly}
+  googleClient: null, // {clientId, secretEnc}: the user's own Google OAuth client
+  google: null, // {refreshTokenEnc, email, services: ["gmail","calendar","tasks"]}
+  apple: { calendar: false, reminders: false },
+  discord: null, // {tokenEnc, name, id}
   // Notification summaries (Connections page): off until the user turns them on.
-  watch: { slack: { enabled: false, mentions: true }, linear: { enabled: false } },
-  watchState: { slack: {}, linear: {} }, // what's been seen already, so nothing is reported twice
+  watch: { slack: { enabled: false, mentions: true }, linear: { enabled: false }, reminders: { enabled: false } },
+  watchState: { slack: {}, linear: {}, reminders: {} }, // what's been seen already, so nothing is reported twice
   mcpServers: [], // [{name, url, tokenEnc, enabled}]
   claudeCode: { enabled: false, folder: path.join(os.homedir(), "Clawd Projects"), permissionMode: "acceptEdits" },
 };
@@ -77,8 +82,10 @@ function loadSettings() {
   settings.watch = {
     slack: { enabled: false, mentions: true, ...((settings.watch && settings.watch.slack) || {}) },
     linear: { enabled: false, ...((settings.watch && settings.watch.linear) || {}) },
+    reminders: { enabled: false, ...((settings.watch && settings.watch.reminders) || {}) },
   };
-  settings.watchState = { slack: {}, linear: {}, ...(settings.watchState || {}) };
+  settings.watchState = { slack: {}, linear: {}, reminders: {}, ...(settings.watchState || {}) };
+  settings.apple = { calendar: false, reminders: false, ...(settings.apple || {}) };
 }
 
 // ---------- notification watchers ----------
@@ -90,6 +97,7 @@ function startWatchers() {
     config: () => ({
       slack: settings.watch.slack.enabled && settings.slack ? { token: dec(settings.slack.tokenEnc), includeMentions: settings.watch.slack.mentions !== false } : null,
       linear: settings.watch.linear.enabled && settings.linear ? { token: dec(settings.linear.tokenEnc) } : null,
+      reminders: settings.watch.reminders.enabled && hasPlanner() && agent ? { cfg: agent.personal() } : null,
     }),
     state: (name) => settings.watchState[name],
     save: saveSettings,
@@ -107,7 +115,7 @@ function startWatchers() {
           source: name,
           summary,
           items: items.slice(0, 3).map((it) => ({
-            label: name === "slack" ? `${it.from} · ${it.where}` : `${it.id} ${it.title}`,
+            label: name === "slack" ? `${it.from} · ${it.where}` : name === "reminders" ? it.title : `${it.id} ${it.title}`,
             text: it.text.slice(0, 200),
             link: it.link,
           })),
@@ -156,6 +164,23 @@ function connectChat(sessionId) {
   return true;
 }
 
+// Is any calendar or to-do list connected (for reminders)?
+function hasPlanner() {
+  const g = settings.google;
+  return !!(settings.apple.calendar || settings.apple.reminders || (g && g.services.some((s) => s === "calendar" || s === "tasks")));
+}
+
+function personalConfig() {
+  const g = settings.google;
+  const c = settings.googleClient;
+  const refreshToken = g && dec(g.refreshTokenEnc);
+  return {
+    google: g && c && refreshToken ? { clientId: c.clientId, clientSecret: dec(c.secretEnc), refreshToken, services: g.services } : null,
+    apple: { ...settings.apple },
+    discordToken: settings.discord ? dec(settings.discord.tokenEnc) : null,
+  };
+}
+
 // GitHub and Linear connect through their official remote MCP servers.
 const APP_PRESETS = {
   github: { label: "GitHub", url: "https://api.githubcopilot.com/mcp/", readOnlyUrl: "https://api.githubcopilot.com/mcp/readonly" },
@@ -183,6 +208,7 @@ function getIntegrations() {
         .map((s) => ({ name: s.name, url: s.url, token: s.tokenEnc ? dec(s.tokenEnc) : null })),
     ],
     claudeCode: { ...settings.claudeCode, path: claudeInfo ? claudeInfo.path : null },
+    personal: personalConfig(),
   };
 }
 function saveSettings() {
@@ -518,7 +544,13 @@ function companionState() {
     watch: {
       slack: { ...settings.watch.slack, status: watchStatus("slack") },
       linear: { ...settings.watch.linear, status: watchStatus("linear") },
+      reminders: { ...settings.watch.reminders, status: watchStatus("reminders"), available: hasPlanner() },
     },
+    googleClient: settings.googleClient ? { clientId: settings.googleClient.clientId, hasSecret: !!settings.googleClient.secretEnc } : null,
+    google: settings.google ? { connected: true, email: settings.google.email, services: settings.google.services } : { connected: false },
+    googleSigningIn: !!googleSigningIn,
+    apple: { ...settings.apple, status: appleStatus },
+    discord: settings.discord ? { connected: true, name: settings.discord.name, id: settings.discord.id } : { connected: false },
     mcpServers: settings.mcpServers.map((s) => ({ name: s.name, url: s.url, hasToken: !!s.tokenEnc, enabled: !!s.enabled })),
     claudeCode: { ...settings.claudeCode, installed: claudeInfo },
     shortcut: "⌘⇧Space",
@@ -633,6 +665,7 @@ app.whenReady().then(() => {
   globalShortcut.register(SHORTCUT, toggleInput);
   detectClaudeCode().then(refreshMenus);
   startWatchers();
+  refreshAppleStatus().then(sendCompanionState);
   setInterval(refreshMenus, 60000); // keeps the menu-bar menu's chat list fresh
   if (process.argv.includes("--companion")) openCompanion();
 });
@@ -769,6 +802,7 @@ ipcMain.handle("c:slack:disconnect", () => {
 ipcMain.handle("c:watch:set", (_e, { service, key, value }) => {
   const w = settings.watch[service];
   if (w && (key === "enabled" || key === "mentions")) {
+    if (service === "reminders" && value && !hasPlanner()) return companionState();
     w[key] = !!value;
     resetWatch(service);
   }
@@ -904,6 +938,101 @@ ipcMain.handle("c:cc:detect", async () => {
   await detectClaudeCode();
   return companionState();
 });
+// ---- Google (Gmail, Calendar, Tasks) ----
+let googleSigningIn = null;
+ipcMain.handle("c:google:signIn", async (_e, { clientId, clientSecret, services }) => {
+  clientId = String(clientId || "").trim();
+  clientSecret = String(clientSecret || "").trim();
+  services = (Array.isArray(services) ? services : []).filter((s) => ["gmail", "calendar", "tasks"].includes(s));
+  if (!/\.apps\.googleusercontent\.com$/.test(clientId)) return { ok: false, error: "The client ID ends in .apps.googleusercontent.com." };
+  if (!clientSecret && !(settings.googleClient && settings.googleClient.clientId === clientId && settings.googleClient.secretEnc)) {
+    return { ok: false, error: "Paste the client secret too." };
+  }
+  if (!services.length) return { ok: false, error: "Pick at least one of Gmail, Calendar or Tasks." };
+  if (clientSecret) settings.googleClient = { clientId, secretEnc: enc(clientSecret) };
+  saveSettings();
+  if (googleSigningIn) googleSigningIn.cancel = true;
+  const attempt = {};
+  googleSigningIn = attempt;
+  sendCompanionState();
+  try {
+    const res = await googleSignIn({ clientId, clientSecret: dec(settings.googleClient.secretEnc), services, openUrl: (u) => shell.openExternal(u) });
+    if (attempt.cancel) return { ok: false, error: "Cancelled." };
+    if (!res.services.length) throw new Error("Google didn't give Clawd access to anything. Tick the boxes on Google's page and try again.");
+    settings.google = { refreshTokenEnc: enc(res.refreshToken), email: res.email, services: res.services };
+    saveSettings();
+    if (watchers) watchers.restart();
+    const missing = services.filter((s) => !res.services.includes(s));
+    return { ok: true, email: res.email, missing };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    if (googleSigningIn === attempt) googleSigningIn = null;
+    sendCompanionState();
+  }
+});
+ipcMain.handle("c:google:disconnect", async () => {
+  const g = settings.google;
+  const token = g && dec(g.refreshTokenEnc);
+  settings.google = null;
+  saveSettings();
+  if (watchers) watchers.restart();
+  // Also revoke it at Google, so the sign-in disappears from the account.
+  if (token) net.fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }).toString() }).catch(() => {});
+  return companionState();
+});
+
+// ---- Apple Calendar and Reminders (asks macOS for access the first time) ----
+let appleStatus = null;
+async function refreshAppleStatus() {
+  try {
+    appleStatus = await Apple.status();
+  } catch (e) {
+    appleStatus = { error: e.message };
+  }
+}
+ipcMain.handle("c:apple:set", async (_e, { what, value }) => {
+  if (what !== "calendar" && what !== "reminders") return { ok: false };
+  if (value) {
+    try {
+      if (process.platform === "darwin") app.focus({ steal: true });
+      await Apple.request(what);
+    } catch (e) {
+      await refreshAppleStatus();
+      return { ok: false, error: e.message, state: companionState() };
+    }
+  }
+  settings.apple[what] = !!value;
+  saveSettings();
+  await refreshAppleStatus();
+  if (watchers) watchers.restart();
+  return { ok: true, state: companionState() };
+});
+
+// ---- Discord (a bot the user makes and invites) ----
+ipcMain.handle("c:discord:connect", async (_e, token) => {
+  token = String(token || "").trim().replace(/^Bot\s+/i, "");
+  if (token.length < 50 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return { ok: false, error: "That doesn't look like a Discord bot token (Developer Portal › your app › Bot › Reset Token)." };
+  try {
+    const me = await discordWho(token);
+    if (!me.bot) return { ok: false, error: "That's not a bot token. Clawd only uses a bot you invite, never your own account." };
+    settings.discord = { tokenEnc: enc(token), name: me.username, id: me.id };
+    saveSettings();
+    return { ok: true, name: me.username };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle("c:discord:disconnect", () => {
+  settings.discord = null;
+  saveSettings();
+  return companionState();
+});
+ipcMain.on("c:discord:invite", () => {
+  // View Channels (1024) + Read Message History (65536)
+  if (settings.discord) shell.openExternal(`https://discord.com/oauth2/authorize?client_id=${settings.discord.id}&scope=bot&permissions=66560`);
+});
+
 ipcMain.on("c:open", (_e, url) => {
   if (/^https:\/\//.test(url)) shell.openExternal(url);
 });

@@ -157,6 +157,50 @@ function render() {
     : "When an issue is assigned to you, Clawd wakes up and sums it up. Checks every 2 minutes.";
   $("linearWatchStatus").style.color = w.linear.enabled && w.linear.status && !w.linear.status.ok ? "var(--bad)" : "";
 
+  // Google
+  const go = state.google;
+  const SERVICE_NAMES = { gmail: "Gmail", calendar: "Calendar", tasks: "Tasks" };
+  $("googleStatus").textContent = go.connected
+    ? `Connected as ${go.email || "your Google account"} · ${go.services.map((x) => SERVICE_NAMES[x]).join(", ")}`
+    : state.googleSigningIn ? "Waiting for you to sign in in your browser…" : "Gmail, Google Calendar and Google Tasks";
+  $("googleConnect").classList.toggle("hidden", go.connected);
+  $("googleDisconnect").classList.toggle("hidden", !go.connected);
+  if (state.googleClient && !$("googleClientId").value) $("googleClientId").value = state.googleClient.clientId;
+  $("googleSecret").placeholder = state.googleClient && state.googleClient.hasSecret ? "Client secret (saved)" : "Client secret";
+  $("googleSignIn").textContent = state.googleSigningIn ? "Waiting for Google… (press to retry)" : "Sign in with Google";
+
+  // Apple
+  const ap = state.apple;
+  $("appleCalendar").querySelector("input").checked = !!ap.calendar;
+  $("appleReminders").querySelector("input").checked = !!ap.reminders;
+  const st = ap.status || {};
+  const denied = ["calendar", "reminders"].filter((x) => st[x] === "denied");
+  $("appleStatus").textContent = st.error
+    ? st.error
+    : denied.length
+    ? `Not allowed: turn on Clawd Buddy in System Settings › Privacy & Security › ${denied.map((x) => (x === "calendar" ? "Calendars" : "Reminders")).join(" and ")}.`
+    : ap.calendar || ap.reminders
+    ? `On: ${[ap.calendar && "Calendar", ap.reminders && "Reminders"].filter(Boolean).join(" and ")}`
+    : "The calendars and lists on this Mac, iCloud included";
+  $("appleStatus").style.color = denied.length || st.error ? "var(--bad)" : "";
+
+  // Reminders from Clawd
+  const rw = state.watch.reminders;
+  $("remindWatch").classList.toggle("hidden", !rw.available);
+  $("remindWatch").querySelector("input").checked = rw.enabled;
+  $("remindStatus").textContent = rw.available ? "Pops up with heads-ups from your calendars and to-dos." : "Connect a calendar or to-do list above first.";
+  $("remindWatchStatus").textContent = rw.enabled
+    ? statusText(rw.status, "Starting…")
+    : "Clawd pops up 15 minutes before events, when a reminder is due, and now and then about things due today. Checks every 5 minutes.";
+  $("remindWatchStatus").style.color = rw.enabled && rw.status && !rw.status.ok ? "var(--bad)" : "";
+
+  // Discord
+  const dc = state.discord;
+  $("discordStatus").textContent = dc.connected ? `Connected as bot ${dc.name}` : "Not connected";
+  $("discordConnect").classList.toggle("hidden", dc.connected);
+  $("discordDisconnect").classList.toggle("hidden", !dc.connected);
+  $("discordInviteRow").classList.toggle("hidden", !dc.connected);
+
   // Slack
   const sl = state.slack;
   $("slackStatus").textContent = sl.connected ? `Connected to ${sl.team} as ${sl.user}` : "Not connected";
@@ -315,13 +359,66 @@ for (const name of ["github", "linear"]) {
 }
 
 // ---------------------------------------------------------------- notification summaries
-for (const [id, service, key] of [["slackWatch", "slack", "enabled"], ["slackMentions", "slack", "mentions"], ["linearWatch", "linear", "enabled"]]) {
+for (const [id, service, key] of [["slackWatch", "slack", "enabled"], ["slackMentions", "slack", "mentions"], ["linearWatch", "linear", "enabled"], ["remindWatch", "reminders", "enabled"]]) {
   $(id).querySelector("input").addEventListener("change", async (e) => {
     state = await api.setWatch(service, key, e.target.checked);
     render();
-    if (e.target.checked && key === "enabled") react(service === "slack" ? "new-mail" : "todo-list");
+    if (e.target.checked && key === "enabled") react(service === "slack" ? "new-mail" : service === "reminders" ? "scheduled-task" : "todo-list");
   });
 }
+
+// ---------------------------------------------------------------- Google
+$("googleSignIn").addEventListener("click", async () => {
+  const services = [...document.querySelectorAll(".checks input:checked")].map((i) => i.value);
+  msg("googleMsg", "Opening Google in your browser… sign in there, then come back.", true);
+  react("login");
+  const res = await api.googleSignIn($("googleClientId").value, $("googleSecret").value, services);
+  if (res.ok) {
+    $("googleSecret").value = "";
+    if (res.missing && res.missing.length) res.error = `Connected, but Google didn't allow ${res.missing.join(" and ")}; tick those boxes on Google's page to add them.`;
+  }
+  if (res.ok && res.error) {
+    msg("googleMsg", res.error, false);
+    state = await api.state();
+    render();
+  } else await connected("googleMsg", res);
+});
+$("googleDisconnect").addEventListener("click", async () => {
+  state = await api.disconnectGoogle();
+  render();
+});
+
+// ---------------------------------------------------------------- Apple
+for (const [id, what] of [["appleCalendar", "calendar"], ["appleReminders", "reminders"]]) {
+  $(id).querySelector("input").addEventListener("change", async (e) => {
+    if (e.target.checked) msg("appleMsg", "If macOS asks, press Allow.", true);
+    const res = await api.setApple(what, e.target.checked);
+    if (res.ok) {
+      msg("appleMsg", "", true);
+      if (e.target.checked) react("celebrate");
+    } else {
+      msg("appleMsg", res.error, false);
+      react("tool-failure");
+    }
+    state = res.state || (await api.state());
+    render();
+  });
+}
+
+// ---------------------------------------------------------------- Discord
+$("discordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  msg("discordMsg", "Connecting…", true);
+  const res = await api.connectDiscord($("discordToken").value);
+  if (res.ok) $("discordToken").value = "";
+  await connected("discordMsg", res);
+  if (res.ok) msg("discordMsg", "Now press Invite to a server for each server you want news from.", true);
+});
+$("discordDisconnect").addEventListener("click", async () => {
+  state = await api.disconnectDiscord();
+  render();
+});
+$("discordInvite").addEventListener("click", () => api.inviteDiscord());
 
 // ---------------------------------------------------------------- Slack
 $("slackForm").addEventListener("submit", async (e) => {

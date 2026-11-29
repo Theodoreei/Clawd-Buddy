@@ -53,7 +53,7 @@ Right-click Clawd › **Brain** (or the companion's General page) to choose how 
 - **Claude account (via Claude Code):** Clawd thinks through your installed
   [Claude Code](https://code.claude.com/docs/en/quickstart), signed in with your Claude account, so
   it uses your Claude plan instead of an API key. Anything risky Claude Code wants to do still comes
-  to Clawd's Allow / Deny bubble. App servers from the companion are passed along; Slack isn't
+  to Clawd's Allow / Deny bubble. App servers from the companion are passed along; Slack, Gmail, calendars, to-dos and Discord aren't
   available in this mode.
 
 ### Continue your Claude chats
@@ -79,6 +79,27 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
     when you close the chat.
 - **API key:** change, test or remove your Anthropic API key.
 - **Connections:**
+  - **Google (Gmail, Calendar, Tasks):** Google makes you create your own sign-in for Clawd once
+    (free, about 5 minutes; the steps are in the app): a Google Cloud project with the Gmail,
+    Calendar and Tasks APIs turned on, and a **Desktop app** OAuth client. Paste its ID and secret,
+    pick what Clawd may use and press **Sign in with Google**.
+    - Ask "anything important in my email?" or "what did people say about the meeting?". Gmail is
+      read-only: Clawd can never send email.
+    - Google sign-ins for apps in *Testing* expire after 7 days; press **Publish app** in Google
+      Auth Platform to stay signed in.
+  - **Apple Calendar & Reminders:** two switches; macOS asks you to allow access the first time.
+    Works with iCloud and any account added to Calendar, repeating events included.
+  - Calendar and to-do tools merge Google and Apple: "what's on tomorrow?", "put lunch with Sam on
+    Friday at 12:30 in my calendar", "remind me to call the dentist at 4". Adding or checking off
+    anything asks you first.
+  - **Reminders from Clawd** (off until you turn it on): he pops up 15 minutes before events, when
+    a reminder is due, and now and then (about once an hour) about something due today. Checks
+    every 5 minutes.
+  - **Discord:** make a bot in the Discord Developer Portal (turn on *Message Content Intent*),
+    paste its token and invite it to your servers. Ask "what's new in <server>?" and Clawd reads
+    its announcement and news channels and sums up what matters. Discord doesn't let apps read your
+    own DMs, and using your personal account's token breaks Discord's rules, so Clawd only reads
+    servers his bot is in.
   - **GitHub:** click **Use my GitHub CLI sign-in** (if you've run `gh auth login`) or paste a
     personal access token. Clawd can browse repos and code, and work with issues, pull requests and
     Actions through GitHub's official MCP server.
@@ -114,7 +135,9 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
 - **Screenshots**, so he can see your screen (asks first; macOS asks you to allow Screen Recording
   the first time).
 - **Web search and fetch.**
-- **Slack, other apps and Claude Code**, once you connect them in the companion.
+- **Gmail, Google Calendar, Google Tasks, Apple Calendar, Apple Reminders, Discord, Slack, other
+  apps and Claude Code**, once you connect them in the companion (Claude API brain; the Claude
+  account brain gets GitHub, Linear and other app servers).
 
 ## How he's expressive
 
@@ -157,7 +180,9 @@ src/agent.js             the Claude tool-use loop, tools, and which animation go
 src/integrations.js      Slack and Claude Code (as a coding tool)
 src/cc-brain.js          the "Claude account" brain: Clawd thinking through Claude Code
 src/claude-chats.js      lists the Claude Code chats saved on this Mac
-src/watchers.js          checks Slack and Linear for new messages and assignments
+src/personal.js          Gmail, Google Calendar & Tasks, Apple Calendar & Reminders, Discord, and reminders
+src/watchers.js          checks Slack, Linear and your calendars/to-dos for things to tell you
+native/eventkit.swift    small helper for Apple Calendar & Reminders (built by build-app)
 src/shell.js             persistent bash session
 src/renderer/            Clawd's window: player.js (GIF clip player), renderer.js (UI and personality)
 src/companion/           the companion app

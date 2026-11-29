@@ -34,7 +34,7 @@
 
       <h2>Brain</h2>
       <div class="cards" id="brains">
-        <label class="card"><input type="radio" name="brain" value="api" /><b>Claude API</b><small>Uses your Anthropic API key and API billing. Slack and all of Clawd's own tools work here.</small></label>
+        <label class="card"><input type="radio" name="brain" value="api" /><b>Claude API</b><small>Uses your Anthropic API key and API billing. Slack, Gmail, calendars, to-dos, Discord and all of Clawd's own tools work here.</small></label>
         <label class="card"><input type="radio" name="brain" value="claude-code" /><b>Claude account</b><small>Thinks through Claude Code, signed in with your Claude account (your Claude plan's usage). Can continue your Claude Code chats.</small></label>
       </div>
       <p class="hint" id="brainHint"></p>
@@ -100,6 +100,85 @@
     <section id="connections" class="tab">
       <h1>Connections</h1>
       <p class="lead">Link Clawd to your apps so he can read and act in them.</p>
+
+      <div class="conn-card">
+        <div class="conn-head">
+          <div class="conn-logo google">G</div>
+          <div><b>Google</b><small id="googleStatus">Gmail, Google Calendar and Google Tasks</small></div>
+          <button id="googleDisconnect" class="ghost hidden">Disconnect</button>
+        </div>
+        <div id="googleConnect">
+          <p class="steps">Google needs you to make your own sign-in for Clawd once (about 5 minutes, free):</p>
+          <ol class="steps">
+            <li>Open <a href="#" data-ext="https://console.cloud.google.com/projectcreate">Google Cloud</a> and create a project (any name).</li>
+            <li>Turn on the <a href="#" data-ext="https://console.cloud.google.com/apis/library/gmail.googleapis.com">Gmail API</a>, <a href="#" data-ext="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com">Calendar API</a> and <a href="#" data-ext="https://console.cloud.google.com/apis/library/tasks.googleapis.com">Tasks API</a> for it.</li>
+            <li>In <a href="#" data-ext="https://console.cloud.google.com/auth/overview">Google Auth Platform</a>, press <i>Get started</i>: app name <i>Clawd</i>, your email, audience <i>External</i>. Under <i>Audience</i>, add your Gmail address as a test user. (Test sign-ins expire after 7 days; press <i>Publish app</i> there to stay signed in.)</li>
+            <li>Under <i>Clients</i>, create a client of type <b>Desktop app</b> and paste its ID and secret here.</li>
+          </ol>
+          <div class="stack">
+            <input id="googleClientId" type="text" placeholder="Client ID (….apps.googleusercontent.com)" autocomplete="off" spellcheck="false" />
+            <input id="googleSecret" type="password" placeholder="Client secret" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" value="gmail" checked /> Gmail <small>(read only)</small></label>
+            <label><input type="checkbox" value="calendar" checked /> Calendar</label>
+            <label><input type="checkbox" value="tasks" checked /> Tasks</label>
+          </div>
+          <div class="btn-row"><button id="googleSignIn" class="primary">Sign in with Google</button></div>
+        </div>
+        <div class="msg" id="googleMsg"></div>
+        <p class="hint">Ask Clawd what's important in your email, or about emails on a subject like a meeting or work. He reads email but can never send any. Adding events or to-dos asks you first.</p>
+      </div>
+
+      <div class="conn-card">
+        <div class="conn-head">
+          <div class="conn-logo apple">A</div>
+          <div><b>Apple Calendar &amp; Reminders</b><small id="appleStatus">The calendars and lists on this Mac, iCloud included</small></div>
+        </div>
+        <label class="row toggle" id="appleCalendar">
+          <span><b>Calendar</b><small>See and add events.</small></span>
+          <input type="checkbox" />
+        </label>
+        <label class="row toggle" id="appleReminders">
+          <span><b>Reminders</b><small>See, add and check off reminders.</small></span>
+          <input type="checkbox" />
+        </label>
+        <div class="msg" id="appleMsg"></div>
+        <p class="hint">macOS asks you to allow access the first time. Adding or checking off something asks you first.</p>
+      </div>
+
+      <div class="conn-card">
+        <div class="conn-head">
+          <div class="conn-logo reminders">⏰</div>
+          <div><b>Reminders from Clawd</b><small id="remindStatus">Connect a calendar or to-do list above first.</small></div>
+        </div>
+        <label class="row toggle hidden" id="remindWatch">
+          <span><b>Remind me about events and to-dos</b><small id="remindWatchStatus">Clawd pops up 15 minutes before events, when a reminder is due, and now and then about things due today. Checks every 5 minutes.</small></span>
+          <input type="checkbox" />
+        </label>
+      </div>
+
+      <div class="conn-card">
+        <div class="conn-head">
+          <div class="conn-logo discord">D</div>
+          <div><b>Discord</b><small id="discordStatus">Not connected</small></div>
+          <button id="discordDisconnect" class="ghost hidden">Disconnect</button>
+        </div>
+        <div id="discordConnect">
+          <ol class="steps">
+            <li>In the <a href="#" data-ext="https://discord.com/developers/applications">Discord Developer Portal</a>, press <i>New Application</i> and name it <i>Clawd</i>.</li>
+            <li>Open <i>Bot</i>: turn on <b>Message Content Intent</b>, then press <i>Reset Token</i> and copy the token.</li>
+            <li>Paste it here, then press <b>Invite to a server</b> for each server you want updates from.</li>
+          </ol>
+          <form id="discordForm" class="inline-form">
+            <input id="discordToken" type="password" placeholder="Bot token" autocomplete="off" spellcheck="false" />
+            <button class="primary" type="submit">Connect</button>
+          </form>
+        </div>
+        <div class="btn-row hidden" id="discordInviteRow"><button id="discordInvite" class="primary">Invite to a server</button><span class="hint" style="margin:0">needs <i>Manage Server</i> there, or ask a server admin</span></div>
+        <div class="msg" id="discordMsg"></div>
+        <p class="hint">Ask "what's new in &lt;server&gt;?" and Clawd reads its announcement and news channels. Discord doesn't let apps read your own DMs, and using your personal account's token breaks Discord's rules (it can get you banned), so Clawd only reads servers his bot is in.</p>
+      </div>
 
       <div class="conn-card">
         <div class="conn-head">

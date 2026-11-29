@@ -7,5 +7,13 @@
   <true/>
   <key>NSAppleEventsUsageDescription</key>
   <string>Clawd uses AppleScript to control apps when you ask it to.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Clawd reads your calendar to tell you what's coming up, and adds events when you ask.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Clawd reads your calendar to tell you what's coming up, and adds events when you ask.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>Clawd reads your reminders to nudge you about them, and adds or checks them off when you ask.</string>
+  <key>NSRemindersUsageDescription</key>
+  <string>Clawd reads your reminders to nudge you about them, and adds or checks them off when you ask.</string>
 </dict>
 </plist>

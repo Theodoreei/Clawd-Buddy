@@ -17,14 +17,18 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o build/icon.icns
 
+echo "→ Building the Calendar & Reminders helper"
+swiftc -O native/eventkit.swift -o build/clawd-eventkit
+
 echo "→ Packaging"
 npx @electron/packager . "$APP_NAME" \
   --platform=darwin --arch="$ARCH" \
   --icon=build/icon.icns \
   --app-bundle-id=com.clawdbuddy.app \
   --extend-info=build/extra-info.plist \
+  --extra-resource=build/clawd-eventkit \
   --out=dist --overwrite \
-  --ignore='^/dist' --ignore='^/release' --ignore='^/build' --ignore='^/scripts' --ignore='\.command$'
+  --ignore='^/dist' --ignore='^/release' --ignore='^/build' --ignore='^/scripts' --ignore='^/native' --ignore='\.command$'
 
 APP="dist/$APP_NAME-darwin-$ARCH/$APP_NAME.app"
 echo "→ Signing (ad-hoc, so macOS will run it on this Mac)"
