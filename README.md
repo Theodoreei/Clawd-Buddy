@@ -148,7 +148,7 @@ Right-click Clawd › **Open Companion…**, press **⌘,**, or ask him to open 
 - **How it went:** passing tests get confetti, failing ones a bug hunt; broken builds sweat; merge
   conflicts, errors, being offline or rate-limited all have their own reactions.
 - **His own reactions:** Claude writes tags like `[[celebrate:confetti]]` or `[[sorry:sweat]]` in
-  its reply to act things out, usually 2-3 per reply. All 129 MyClawd sets are available, plus particles (hearts, sparkles,
+  its reply to act things out, usually 2-3 per reply. All 129 MyClawd sets are available (plus a laptop set he uses while coding), plus particles (hearts, sparkles,
   confetti, ?, !, zzz, sweat, music) and squash/hop/shake motion.
 - **Idle:** while his chat is open, and after you close it or click off him, he does his idle
   activities one by one, about 20 seconds each: radio, DJing, disco, coffee, juggling, reading…

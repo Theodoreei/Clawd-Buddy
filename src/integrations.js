@@ -218,7 +218,7 @@ function describeAppTool(server, tool) {
 function animationForClaudeCodeTool(name, input, animationForCommand) {
   const mcp = /^mcp__([^_]+(?:_[^_]+)*?)__(.+)$/.exec(name);
   if (mcp) return animationForAppTool(mcp[1], mcp[2]);
-  if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(name)) return "writing";
+  if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(name)) return "laptop"; // coding: Clawd on his laptop
   if (name === "Read") return /\.pdf$/i.test((input && input.file_path) || "") ? "pdf" : "reading";
   if (name === "Bash") return animationForCommand((input && input.command) || "");
   if (["Grep", "Glob", "LS", "WebSearch", "ToolSearch"].includes(name)) return "search";

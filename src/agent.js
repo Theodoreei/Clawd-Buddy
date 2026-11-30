@@ -428,7 +428,7 @@ class Agent extends EventEmitter {
           const wasInCode = fences % 2 === 1;
           fences += n;
           const inCode = fences % 2 === 1;
-          if (inCode !== wasInCode) this.activity(inCode ? "writing" : "thinking");
+          if (inCode !== wasInCode) this.activity(inCode ? "laptop" : "thinking"); // writing code: Clawd on his laptop
         }
         this.emit("text", t);
       },

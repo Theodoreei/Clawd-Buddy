@@ -31,7 +31,7 @@ const PET_REACTIONS = ["idle-heart", "hello", "great-question", "right", "idle-j
   const init = await window.buddy.init();
   applyLayout(init);
   player = new ClawdPlayer(canvas, init.sets);
-  player.preload(["idle", "idle-doze", "hello", "prompt", "thinking", "bash", "permission", "done"]);
+  player.preload(["idle", "idle-doze", "hello", "prompt", "thinking", "bash", "laptop", "permission", "done"]);
   setIdlePrefs(init.idlePrefs);
   player.react("hello");
   setTimeout(() => effect("sparkles"), 700);
